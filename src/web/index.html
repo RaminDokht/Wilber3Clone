@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wilber 3 Clone: Select Stations</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- Top Institutional-Style Header -->
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand-left">
+        <div class="brand-badge">W3</div>
+        <div>
+          <div class="brand-title">Wilber3Clone</div>
+          <div class="brand-sub">Julia + ObsPy Seismic Station &amp; Waveform Finder</div>
+        </div>
+      </div>
+      <div class="header-right">
+        <span id="obspyStatus" class="status-pill">Connecting to ObsPy…</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-container">
+    <div class="breadcrumb">WILBER 3 CLONE / SELECT STATIONS</div>
+    <h1 class="page-title">Wilber 3: Select Stations</h1>
+    <h2 id="eventHeadline" class="event-headline">
+      Enter event location and origin time below
+    </h2>
+
+    <!-- Editable Event Summary Bar -->
+    <section class="event-bar-wrap">
+      <table class="event-table">
+        <thead>
+          <tr>
+            <th>Latitude (°)</th>
+            <th>Longitude (°)</th>
+            <th>Origin Time (UTC)</th>
+            <th>Depth (km)</th>
+            <th>Magnitude</th>
+            <th>Description</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>
+              <input id="evLat" type="number" step="0.0001" min="-90" max="90" value="" placeholder="e.g. 60.2235" />
+            </td>
+            <td>
+              <input id="evLon" type="number" step="0.0001" min="-180" max="180" value="" placeholder="e.g. -141.1937" />
+            </td>
+            <td>
+              <input id="evTime" type="text" value="" placeholder="YYYY-MM-DD HH:MM:SS" />
+            </td>
+            <td>
+              <input id="evDepth" type="number" step="0.1" min="0" max="800" value="" placeholder="e.g. 10.0" />
+            </td>
+            <td>
+              <input id="evMag" type="text" value="" placeholder="e.g. M5.0" />
+            </td>
+            <td>
+              <input id="evDesc" type="text" value="" placeholder="Event description" />
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- Main Two-Column Split -->
+    <section class="main-split">
+      <!-- Left Column: Map -->
+      <div class="map-column">
+        <p class="map-instruction">
+          Enter the earthquake location and origin time above, configure your station &amp; window criteria on the right, and click <strong>Get Stations</strong>. Click any station triangle on the map or table to inspect metadata and waveforms.
+        </p>
+
+        <div class="map-frame">
+          <div class="basemap-toggle" role="group" aria-label="Base map">
+            <button id="btnMapStreet" class="basemap-btn active" type="button">Map</button>
+            <button id="btnMapSat" class="basemap-btn" type="button">Satellite</button>
+          </div>
+          <div id="map"></div>
+          <div id="mapOverlayMsg" class="map-overlay-msg hidden"></div>
+        </div>
+
+        <div class="map-footer">
+          <div class="map-limit">
+            Show up to
+            <select id="maxStations">
+              <option value="500">500</option>
+              <option value="1000">1000</option>
+              <option value="2000">2000</option>
+              <option value="5000" selected>5000</option>
+            </select>
+            stations.
+          </div>
+
+          <div class="legend-wrap">
+            <button id="btnLegend" type="button" class="btn-secondary btn-sm">Legend ▾</button>
+            <div id="legendPopover" class="legend-popover hidden">
+              <div class="legend-title">Station Networks</div>
+              <div id="legendNetworks"></div>
+              <div class="legend-row legend-sep"><span class="star-icon">★</span> Epicenter</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Request Only Filter Panel -->
+      <aside class="filter-column">
+        <div class="filter-header">
+          <h3>Request Only</h3>
+          <button id="btnReset" type="button" class="icon-btn" title="Reset filters to defaults">↻</button>
+        </div>
+
+        <form id="filterForm" class="filter-form">
+          <div class="filter-card">
+            <div class="filter-card-head">
+              <label for="datacenter">Data Center</label>
+              <span class="help-badge" title="FDSN web service provider queried via ObsPy">?</span>
+            </div>
+            <select id="datacenter" class="full-input">
+              <option value="IRIS" selected>IRIS (EarthScope)</option>
+              <option value="iris-federator">IRIS Federator (All Data Centers)</option>
+              <option value="NCEDC">NCEDC</option>
+              <option value="SCEDC">SCEDC</option>
+              <option value="USGS">USGS</option>
+              <option value="GEOFON">GEOFON</option>
+              <option value="ORFEUS">ORFEUS</option>
+            </select>
+          </div>
+
+          <div class="filter-card">
+            <div class="filter-card-head">
+              <label for="networks">Networks</label>
+              <span class="help-badge" title="Comma-separated network codes. Supports * and ? wildcards, or virtual networks like _GSN.">?</span>
+            </div>
+            <input id="networks" type="text" class="full-input" value="_GSN" placeholder="e.g. _GSN or IU,II,AK,P*" />
+            <div class="field-hint">Wildcards <code>*</code>, <code>?</code> supported (e.g. <code>_GSN</code>, <code>IU,AK</code>, <code>*</code>)</div>
+          </div>
+
+          <div class="filter-card">
+            <div class="filter-card-head">
+              <label for="stations">Stations</label>
+              <span class="help-badge" title="Comma-separated station codes. Supports * and ? wildcards.">?</span>
+            </div>
+            <input id="stations" type="text" class="full-input" value="*" placeholder="e.g. * or COLA,SKGA,A*" />
+            <div class="field-hint">Wildcards <code>*</code>, <code>?</code> supported (e.g. <code>*</code>, <code>COL?,SKGA</code>)</div>
+          </div>
+
+          <div class="filter-card">
+            <div class="filter-card-head">
+              <label for="channels">Channels</label>
+              <span class="help-badge" title="Comma-separated SEED channel codes. Supports * and ? wildcards.">?</span>
+            </div>
+            <input id="channels" type="text" class="full-input" value="BH?" placeholder="e.g. BH? or BH*,HHZ" />
+            <div class="field-hint">Wildcards <code>*</code>, <code>?</code> supported (e.g. <code>BH?</code>, <code>HH*,BHZ</code>)</div>
+          </div>
+
+          <div class="filter-card">
+            <div class="filter-card-head">
+              <label>Distance Range (°)</label>
+              <div class="inline-num-pair">
+                <input id="distMin" type="number" min="0" max="180" step="1" value="0" />
+                <span>–</span>
+                <input id="distMax" type="number" min="0" max="180" step="1" value="180" />
+              </div>
+            </div>
+            <div class="dual-slider" data-min="0" data-max="180">
+              <div class="slider-track"></div>
+              <div id="distFill" class="slider-fill"></div>
+              <input id="distRangeMin" type="range" min="0" max="180" step="1" value="0" />
+              <input id="distRangeMax" type="range" min="0" max="180" step="1" value="180" />
+            </div>
+          </div>
+
+          <div class="filter-card">
+            <div class="filter-card-head">
+              <label>Azimuth Range (°)</label>
+              <div class="inline-num-pair">
+                <label class="invert-check" title="Exclude stations inside the specified azimuth range">
+                  <input id="azInvert" type="checkbox" /> Invert
+                </label>
+                <input id="azMin" type="number" min="-180" max="180" step="1" value="-180" />
+                <span>–</span>
+                <input id="azMax" type="number" min="-180" max="180" step="1" value="180" />
+              </div>
+            </div>
+            <div class="dual-slider" data-min="-180" data-max="180">
+              <div class="slider-track"></div>
+              <div id="azFill" class="slider-fill"></div>
+              <input id="azRangeMin" type="range" min="-180" max="180" step="1" value="-180" />
+              <input id="azRangeMax" type="range" min="-180" max="180" step="1" value="180" />
+            </div>
+          </div>
+
+          <div class="filter-card">
+            <div class="filter-card-head">
+              <label>Seismogram Window (vs Origin Time)</label>
+              <span class="help-badge" title="Mandatory time window before and after the earthquake origin time">?</span>
+            </div>
+            <div class="window-grid">
+              <div class="window-row">
+                <span>Before Origin:</span>
+                <input id="timeBeforeVal" type="number" min="0" step="1" value="60" />
+                <select id="timeBeforeUnit">
+                  <option value="1" selected>sec</option>
+                  <option value="60">min</option>
+                </select>
+              </div>
+              <div class="window-row">
+                <span>After Origin:</span>
+                <input id="timeAfterVal" type="number" min="1" step="1" value="600" />
+                <select id="timeAfterUnit">
+                  <option value="1" selected>sec</option>
+                  <option value="60">min</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="actions-section">
+            <h3>Actions</h3>
+            <button id="btnGetStations" type="submit" class="btn-primary btn-get-stations">
+              <span id="btnSpinner" class="spinner hidden"></span>
+              Get Stations
+            </button>
+            <div id="queryStatus" class="query-status">Click <strong>Get Stations</strong> to search.</div>
+          </div>
+        </form>
+      </aside>
+    </section>
+
+    <!-- Station List / Table Section -->
+    <section class="station-table-section">
+      <div class="table-toolbar">
+        <div id="stationCountSummary" class="table-summary">No stations loaded yet.</div>
+        <button id="btnDownloadCsv" type="button" class="btn-secondary btn-sm" disabled>
+          Download stations (CSV)
+        </button>
+      </div>
+
+      <div class="table-scroll">
+        <table id="stationTable" class="station-table">
+          <thead>
+            <tr>
+              <th data-sort="station">Station <span class="sort-ind"></span></th>
+              <th data-sort="datacenter">Source <span class="sort-ind"></span></th>
+              <th data-sort="network">Net <span class="sort-ind"></span></th>
+              <th data-sort="latitude">Latitude <span class="sort-ind"></span></th>
+              <th data-sort="longitude">Longitude <span class="sort-ind"></span></th>
+              <th data-sort="distance_deg" class="sorted-asc">Distance <span class="sort-ind">▲</span></th>
+              <th data-sort="azimuth_deg">Azimuth <span class="sort-ind"></span></th>
+              <th data-sort="elevation">Elevation <span class="sort-ind"></span></th>
+              <th>Channels</th>
+              <th data-sort="station_name">Station Name <span class="sort-ind"></span></th>
+            </tr>
+          </thead>
+          <tbody id="stationTableBody">
+            <tr>
+              <td colspan="10" class="empty-table-cell">
+                Click <strong>Get Stations</strong> to load stations matching your criteria.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Station Info & Waveforms Modal -->
+  <div id="stationModalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="modalTitle" class="modal-title">Station</h3>
+        <button id="btnModalCloseX" type="button" class="modal-close-x" aria-label="Close">×</button>
+      </div>
+
+      <div class="modal-body">
+        <table class="modal-meta-table">
+          <thead>
+            <tr>
+              <th>Network</th>
+              <th>Station Code</th>
+              <th>Latitude</th>
+              <th>Longitude</th>
+              <th>Elevation</th>
+              <th>Data Center</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td id="metaNet">—</td>
+              <td id="metaSta">—</td>
+              <td id="metaLat">—</td>
+              <td id="metaLon">—</td>
+              <td id="metaElev">—</td>
+              <td id="metaDc">—</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="instrument-bar">
+          <label for="instrumentSelect">Select an instrument to preview waveform data:</label>
+          <select id="instrumentSelect" class="full-input"></select>
+        </div>
+
+        <div id="modalLoading" class="modal-loading hidden">
+          <span class="spinner dark"></span> Loading waveforms and phase arrivals from ObsPy…
+        </div>
+
+        <div id="modalError" class="modal-error hidden"></div>
+
+        <div class="modal-content-grid">
+          <div class="modal-left">
+            <div class="channels-box">
+              <div class="channels-box-header">Channels</div>
+              <div id="channelsContainer" class="channels-list"></div>
+            </div>
+
+            <div class="modal-time-range-box">
+              <div class="time-range-header">Time Range</div>
+              <div class="time-range-body">
+                <div class="tr-row">
+                  <span>From</span>
+                  <input id="modalBeforeVal" type="number" min="0" step="1" value="60" />
+                  <select id="modalBeforeUnit">
+                    <option value="1" selected>seconds</option>
+                    <option value="60">minutes</option>
+                  </select>
+                  <span>before</span>
+                  <select id="modalBeforeRef">
+                    <option value="origin" selected>Origin</option>
+                    <option value="P">P arrival</option>
+                    <option value="S">S arrival</option>
+                  </select>
+                </div>
+                <div class="tr-row">
+                  <span>until</span>
+                  <input id="modalAfterVal" type="number" min="0" step="1" value="600" />
+                  <select id="modalAfterUnit">
+                    <option value="1" selected>seconds</option>
+                    <option value="60">minutes</option>
+                  </select>
+                  <span>after</span>
+                  <select id="modalAfterRef">
+                    <option value="origin" selected>Origin</option>
+                    <option value="P">P arrival</option>
+                    <option value="S">S arrival</option>
+                  </select>
+                </div>
+                <button id="btnModalUpdate" type="button" class="btn-secondary btn-sm">Update</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-right">
+            <div class="phases-box">
+              <div class="phases-header">Phase Arrivals</div>
+              <table class="phases-table">
+                <tbody id="phasesTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button id="btnModalClose" type="button" class="btn-secondary">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+  <script src="/app.js"></script>
+</body>
+</html>
