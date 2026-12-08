@@ -109,3 +109,6 @@ From the repository root:
 ```bash
 julia --project=. -e 'using Pkg; Pkg.test()'
 ```
+<img width="1276" height="903" alt="Wilber3Clone" src="https://github.com/user-attachments/assets/6a1ae6eb-03c7-4e4b-81ca-3f6cc5311131" />
+
+<img width="859" height="852" alt="Wilber3Clone_waveform_finder" src="https://github.com/user-attachments/assets/636158c9-51fd-47d0-9a14-e2a6d03c0faa" />
